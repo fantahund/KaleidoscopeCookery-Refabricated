@@ -151,7 +151,18 @@ ARMOR_KINDS = ("helmet", "chestplate", "leggings", "boots")
 
 COOKERY_TEXTURES = Path(__file__).resolve().parent.parent / "resourcepack" / "imported" / "assets" / "kaleidoscope_cookery" / "textures" / "item"
 # Cookware cast for KaleidoscopeCookery (knife blade, wok, stockpot)
-COOKWARE_KINDS = ("knife", "wok", "stockpot")
+COOKWARE_KINDS = ("knife", "wok", "stockpot", "rod")
+
+
+def rod_pixels() -> dict:
+    """KaleidoscopeFishing rod shaft: a thin diagonal shaft, thicker at the butt, with a light top edge (grey, recoloured)."""
+    px = {}
+    for i in range(12):
+        x, y = 2 + i, 13 - i
+        px[(x, y)] = (200, 200, 200, 255)
+        if i < 7:
+            px[(x + 1, y)] = (130, 130, 130, 255)
+    return px
 
 
 @lru_cache(maxsize=None)
@@ -165,13 +176,15 @@ def cookware_pixels(kind: str) -> dict:
         return centered({p: c for p, c in pixels(cookery_texture("iron_kitchen_knife")).items() if p[1] <= 9})
     if kind == "wok":
         return centered(pixels(cookery_texture("pot_no_oil")))
+    if kind == "rod":
+        return centered(rod_pixels())
     return centered(pixels(vanilla("cauldron")))
 
 
 def cookware_3d(kind: str, palette: list):
     """Recoloured cookware part (thin blade, thick pots)."""
     px = recolor(cookware_pixels(kind), palette)
-    return to_image(px), {p: sym(1.0 if kind == "knife" else 2.5) for p in px}
+    return to_image(px), {p: sym(1.0 if kind in ("knife", "rod") else 2.5) for p in px}
 
 
 STONE = [(30, 30, 30), (70, 70, 70), (104, 104, 104), (128, 128, 128), (150, 150, 150), (178, 178, 178)]
@@ -197,7 +210,7 @@ def draw(art: list, palette: dict) -> Image.Image:
 
 
 def silhouette(kind: str) -> set:
-    if kind == "knife":
+    if kind in ("knife", "rod"):
         return set(cookware_pixels(kind))
     if kind in COOKWARE_KINDS:
         # Pots fill the whole sprite: shrink them so the cavity sits inside the mold's rim

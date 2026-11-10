@@ -182,6 +182,8 @@ COOKWARE_KINDS = [
     ("knife", "Küchenmesser-Klinge", "Kitchen Knife Blade", ("iron", "gold", "diamond", "netherite")),
     ("wok", "Wok", "Wok", ("iron",)),
     ("stockpot", "Suppentopf", "Stockpot", ("iron",)),
+    # KaleidoscopeFishing: the quenched shaft is the fishing addon's rod shaft, the fishing table makes it a rod
+    ("rod", "Rutenstab", "Rod Shaft", ("copper", "iron", "gold", "diamond", "netherite")),
 ]
 ARMOR_SLOTS = {"helmet": "head", "chestplate": "chest", "leggings": "legs", "boots": "feet"}
 
@@ -2579,7 +2581,7 @@ vanilla:
 """
     # Cookware molds: clay around the Cookery stone knife, a bowl (wok) or a flower pot (stockpot)
     for kind, letter, template in (("knife", "K", "kaleidoscope_cookery:stone_kitchen_knife"), ("wok", "B", "minecraft:bowl"),
-                                   ("stockpot", "P", "minecraft:flower_pot")):
+                                   ("stockpot", "P", "minecraft:flower_pot"), ("rod", "R", "minecraft:fishing_rod")):
         recipes_yml += f"""  "kaleidoscope_smithing:clay_{kind}_mold":
     type: crafting_shaped
     pattern:
@@ -2612,7 +2614,7 @@ vanilla:
     experience: 0.35
     result: "kaleidoscope_smithing:{kind}_mold"
 """
-    recipes_yml += "data-version: 7\n"
+    recipes_yml += "data-version: 8\n"
     (RESOURCES / "recipes.yml").write_text(recipes_yml, encoding="utf-8")
 
     # Write generated/creative_tabs.yml
