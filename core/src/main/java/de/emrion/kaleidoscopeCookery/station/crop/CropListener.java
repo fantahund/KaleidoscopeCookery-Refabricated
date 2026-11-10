@@ -182,7 +182,8 @@ public class CropListener implements Listener {
             return;
         }
         ItemStack helmet = player.getInventory().getItem(EquipmentSlot.HEAD);
-        if (!STRAW_HATS.contains(CookeryItems.idOf(helmet))) {
+        Key hat = CookeryItems.idOf(helmet);
+        if (hat == null || !STRAW_HATS.contains(hat)) {
             return;
         }
         // One pool with one roll: one of the passing entries is chosen
