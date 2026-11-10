@@ -284,6 +284,44 @@ def table():
     write_json(OUT / "items" / "fishing_table.json", {"model": {"type": "minecraft:model", "model": k("block/fishing_table")}})
 
 
+# ---- minigame font (vertical bar of the reeling minigame in a text display) ----
+
+WATER = (29, 53, 87)
+ZONE = (90, 200, 90)
+FISH_COLOURS = {"fish": (110, 210, 240), "treasure": (250, 200, 60), "junk": (170, 170, 170)}
+FISH_ART = ["........", "..###...", ".#####.#", "#o######", "########", ".#####.#", "..###...", "........", "........"]
+# glyphs: U+E000 cell (white, tinted by the text colour), U+E010.. fish on water / on the zone per category, U+E020 progress cell
+GLYPHS = {"cell": "\ue000", "progress": "\ue020"}
+
+
+def minigame_font():
+    folder = OUT / "textures" / "font"
+    folder.mkdir(parents=True, exist_ok=True)
+    providers = [{"type": "space", "advances": {" ": 2}}]
+
+    def glyph(name, img, char):
+        img.save(folder / f"{name}.png")
+        providers.append({"type": "bitmap", "file": k(f"font/{name}.png"), "ascent": 8, "height": 9, "chars": [char]})
+
+    cell = Image.new("RGBA", (8, 9), (255, 255, 255, 255))
+    glyph("cell", cell, "\ue000")
+    progress = Image.new("RGBA", (4, 9), (255, 255, 255, 255))
+    glyph("progress", progress, "\ue020")
+    code = 0xE010
+    for category, colour in FISH_COLOURS.items():
+        for background_name, background in (("water", WATER), ("zone", ZONE)):
+            img = Image.new("RGBA", (8, 9), background + (255,))
+            for y, row in enumerate(FISH_ART):
+                for x, c in enumerate(row):
+                    if c == "#":
+                        img.putpixel((x, y), colour + (255,))
+                    elif c == "o":
+                        img.putpixel((x, y), (20, 20, 20, 255))
+            glyph(f"fish_{category}_{background_name}", img, chr(code))
+            code += 1
+    write_json(OUT / "font" / "minigame.json", {"providers": providers})
+
+
 # ---- data ----
 
 def item_lines(item: str, *, base: str | None = None, damage: int = 0, stack: int = 64, tooltip: str | None = None) -> list:
@@ -375,6 +413,7 @@ def main():
     spools()
     bobbers()
     table()
+    minigame_font()
     write_data()
     write_texts()
     pack_meta()
