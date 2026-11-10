@@ -284,42 +284,222 @@ def table():
     write_json(OUT / "items" / "fishing_table.json", {"model": {"type": "minecraft:model", "model": k("block/fishing_table")}})
 
 
-# ---- minigame font (vertical bar of the reeling minigame in a text display) ----
+# ---- minigame font: steampunk gauge at the bobber (text display), glyphs drawn at 2x and shown 9 pixels tall ----
 
-WATER = (29, 53, 87)
-ZONE = (90, 200, 90)
-FISH_COLOURS = {"fish": (110, 210, 240), "treasure": (250, 200, 60), "junk": (170, 170, 170)}
-FISH_ART = ["........", "..###...", ".#####.#", "#o######", "########", ".#####.#", "..###...", "........", "........"]
-# glyphs: U+E000 cell (white, tinted by the text colour), U+E010.. fish on water / on the zone per category, U+E020 progress cell
-GLYPHS = {"cell": "\ue000", "progress": "\ue020"}
+BRASS = [(58, 38, 12), (122, 84, 30), (181, 137, 58), (226, 186, 104), (252, 230, 164)]
+COPPER = [(66, 30, 16), (128, 62, 34), (184, 101, 58), (222, 142, 92), (246, 186, 140)]
+GLASS = [(10, 24, 32), (20, 48, 60), (32, 76, 90), (66, 124, 136), (130, 190, 196)]
+GLOW = [(120, 58, 14), (214, 120, 30), (250, 176, 64), (255, 220, 130), (255, 246, 210)]
+DIM = [(60, 38, 18), (104, 70, 32), (146, 102, 46), (180, 132, 66), (210, 170, 100)]
+FILLS = {"red": [(110, 24, 18), (196, 58, 40), (240, 110, 80)], "amber": [(130, 70, 14), (232, 150, 40), (255, 214, 120)],
+         "green": [(30, 90, 40), (80, 186, 90), (160, 240, 150)]}
+FISH_COLOURS = {"fish": [(26, 70, 96), (64, 150, 190), (150, 220, 240)], "treasure": [(110, 70, 10), (220, 170, 40), (255, 234, 140)],
+                "junk": [(60, 60, 60), (130, 130, 128), (196, 196, 190)]}
+TUBE_W, PIPE_W, CELL_H = 20, 12, 18
+
+
+def canvas(w, h=CELL_H):
+    return Image.new("RGBA", (w, h), (0, 0, 0, 0))
+
+
+def px(img, x, y, c):
+    if 0 <= x < img.width and 0 <= y < img.height:
+        img.putpixel((x, y), tuple(c) + (255,))
+
+
+def tube_frame(img):
+    """Brass walls left and right with a rivet in every cell"""
+    for y in range(img.height):
+        for x, c in ((0, BRASS[0]), (1, BRASS[3]), (2, BRASS[1]), (17, BRASS[1]), (18, BRASS[2]), (19, BRASS[0])):
+            px(img, x, y, c)
+    for x in (1, 18):
+        px(img, x, 8, BRASS[4]); px(img, x, 9, BRASS[2]); px(img, x + (1 if x == 1 else -1), 9, BRASS[0])
+
+
+def tube_inside(img, pal, y0=0, y1=CELL_H):
+    """Glass or glowing chamber: shaded walls, a highlight stripe"""
+    for y in range(y0, y1):
+        for x in range(3, 17):
+            c = pal[1]
+            if x in (3, 16):
+                c = pal[0]
+            elif x == 4 or x == 15:
+                c = pal[1]
+            elif x in (5, 6):
+                c = pal[3] if x == 5 else pal[2]
+            elif x in (12, 13):
+                c = pal[2] if (y // 2) % 3 == 0 else pal[1]
+            px(img, x, y, c)
+
+
+def rim(img, y):
+    for x in range(3, 17):
+        px(img, x, y, BRASS[3]); px(img, x, y + 1, BRASS[1])
+
+
+def tube_cell(pal, edge=None):
+    img = canvas(TUBE_W)
+    tube_frame(img)
+    tube_inside(img, pal)
+    if edge == "top":
+        rim(img, 0)
+    elif edge == "bottom":
+        rim(img, CELL_H - 2)
+    return img
+
+
+FISH_SHAPE = [  # 14 x 10, 1 dark, 2 body, 3 light, b brass fin, e eye
+    "....bb........",
+    "...b222b.....b",
+    "..2233322...bb",
+    ".2e33333222bb.",
+    "222333332222b.",
+    "22222222222bb.",
+    ".22222222221bb",
+    "..1222221....b",
+    "....b11.......",
+    "..............",
+]
+
+
+def fish_cell(category, pal):
+    img = tube_cell(pal)
+    cols = FISH_COLOURS[category]
+    for y, row in enumerate(FISH_SHAPE):
+        for x, c in enumerate(row):
+            colour = {"1": cols[0], "2": cols[1], "3": cols[2], "b": BRASS[3], "e": (20, 20, 20)}.get(c)
+            if colour:
+                px(img, 3 + x, 4 + y, colour)
+    return img
+
+
+def pipe_cell(fill):
+    img = canvas(PIPE_W)
+    for y in range(CELL_H):
+        for x, c in ((0, COPPER[0]), (1, COPPER[2]), (2, COPPER[1]), (9, COPPER[1]), (10, COPPER[2]), (11, COPPER[0])):
+            px(img, x, y, c)
+        for x in range(3, 9):
+            if fill is None:
+                c = (34, 26, 24) if x != 4 else (58, 46, 40)
+            else:
+                f = FILLS[fill]
+                c = f[0] if x in (3, 8) else (f[2] if x == 4 else f[1])
+            px(img, x, y, c)
+    for x in range(PIPE_W):  # pipe joint band
+        px(img, x, 0, COPPER[3]); px(img, x, 1, COPPER[1])
+    return img
+
+
+def tube_top():
+    img = canvas(TUBE_W)
+    for y in range(12, CELL_H):  # collar
+        for x in range(TUBE_W):
+            px(img, x, y, BRASS[3] if y == 12 else (BRASS[0] if x in (0, 19) else BRASS[2]))
+    for x in (3, 16):
+        px(img, x, 15, BRASS[4])
+    cx, cy, r = 9.5, 6.0, 6.2  # pressure gauge
+    for y in range(0, 13):
+        for x in range(TUBE_W):
+            d = ((x - cx) ** 2 + (y - cy) ** 2) ** 0.5
+            if d <= r - 1.6:
+                px(img, x, y, (236, 224, 192) if d > 1.0 else (40, 30, 20))
+            elif d <= r:
+                px(img, x, y, BRASS[3] if y < cy else BRASS[1])
+    for i in range(1, 5):  # needle
+        px(img, round(cx + i * 0.8), round(cy - i * 0.6), (190, 40, 30))
+    for a in range(0, 360, 45):  # ticks
+        import math
+        px(img, round(cx + (r - 2.2) * math.cos(math.radians(a))), round(cy + (r - 2.2) * math.sin(math.radians(a))), (60, 50, 40))
+    return img
+
+
+def tube_bottom():
+    img = canvas(TUBE_W)
+    for y in range(0, 8):
+        for x in range(TUBE_W):
+            if y < 5:
+                px(img, x, y, BRASS[0] if x in (0, 19) else (BRASS[1] if y == 4 else BRASS[2]))
+            elif 2 <= x <= 17:
+                px(img, x, y, BRASS[1] if y == 7 else BRASS[2])
+    for x in (4, 10, 15):
+        px(img, x, 2, BRASS[4])
+    for y in range(8, 12):  # drain valve
+        for x in range(8, 12):
+            px(img, x, y, COPPER[2] if x < 11 else COPPER[0])
+    return img
+
+
+def pipe_top():
+    import math
+    img = canvas(PIPE_W)
+    for y in range(12, CELL_H):
+        for x in range(PIPE_W):
+            px(img, x, y, COPPER[3] if y == 12 else (COPPER[0] if x in (0, 11) else COPPER[2]))
+    cx, cy = 5.5, 6.0  # valve wheel
+    for y in range(0, 12):
+        for x in range(PIPE_W):
+            d = ((x - cx) ** 2 + (y - cy) ** 2) ** 0.5
+            if 3.6 <= d <= 5.2:
+                px(img, x, y, (170, 40, 30) if y < cy else (110, 24, 18))
+            elif d < 1.5:
+                px(img, x, y, BRASS[3])
+    for a in (45, 135, 225, 315):
+        for t in (2, 3):
+            px(img, round(cx + t * math.cos(math.radians(a))), round(cy + t * math.sin(math.radians(a))), (130, 30, 22))
+    return img
+
+
+def pipe_bottom():
+    img = canvas(PIPE_W)
+    for y in range(0, 8):
+        for x in range(PIPE_W):
+            if y < 5:
+                px(img, x, y, COPPER[0] if x in (0, 11) else (COPPER[1] if y == 4 else COPPER[2]))
+            elif 1 <= x <= 10:
+                px(img, x, y, COPPER[1] if y == 7 else COPPER[2])
+    return img
+
+
+# glyph char -> (file name, image); the plugin uses the same code points (Minigame.java)
+def minigame_glyphs():
+    glyphs = {
+        0xE000: ("tube_water", tube_cell(GLASS)),
+        0xE001: ("tube_zone_in", tube_cell(GLOW)), 0xE002: ("tube_zone_out", tube_cell(DIM)),
+        0xE003: ("tube_zone_in_top", tube_cell(GLOW, "top")), 0xE004: ("tube_zone_out_top", tube_cell(DIM, "top")),
+        0xE005: ("tube_zone_in_bottom", tube_cell(GLOW, "bottom")), 0xE006: ("tube_zone_out_bottom", tube_cell(DIM, "bottom")),
+        0xE020: ("pipe_empty", pipe_cell(None)), 0xE021: ("pipe_red", pipe_cell("red")),
+        0xE022: ("pipe_amber", pipe_cell("amber")), 0xE023: ("pipe_green", pipe_cell("green")),
+        0xE030: ("tube_top", tube_top()), 0xE031: ("tube_bottom", tube_bottom()),
+        0xE032: ("pipe_top", pipe_top()), 0xE033: ("pipe_bottom", pipe_bottom()),
+    }
+    code = 0xE010
+    for category in ("fish", "treasure", "junk"):
+        glyphs[code] = (f"fish_{category}_water", fish_cell(category, GLASS))
+        glyphs[code + 1] = (f"fish_{category}_zone", fish_cell(category, GLOW))
+        code += 2
+    return glyphs
 
 
 def minigame_font():
     folder = OUT / "textures" / "font"
     folder.mkdir(parents=True, exist_ok=True)
-    providers = [{"type": "space", "advances": {" ": 2}}]
-
-    def glyph(name, img, char):
+    for old in folder.glob("*.png"):
+        old.unlink()
+    providers = [{"type": "space", "advances": {" ": 1}}]
+    for code, (name, img) in sorted(minigame_glyphs().items()):
         img.save(folder / f"{name}.png")
-        providers.append({"type": "bitmap", "file": k(f"font/{name}.png"), "ascent": 8, "height": 9, "chars": [char]})
-
-    cell = Image.new("RGBA", (8, 9), (255, 255, 255, 255))
-    glyph("cell", cell, "\ue000")
-    progress = Image.new("RGBA", (4, 9), (255, 255, 255, 255))
-    glyph("progress", progress, "\ue020")
-    code = 0xE010
-    for category, colour in FISH_COLOURS.items():
-        for background_name, background in (("water", WATER), ("zone", ZONE)):
-            img = Image.new("RGBA", (8, 9), background + (255,))
-            for y, row in enumerate(FISH_ART):
-                for x, c in enumerate(row):
-                    if c == "#":
-                        img.putpixel((x, y), colour + (255,))
-                    elif c == "o":
-                        img.putpixel((x, y), (20, 20, 20, 255))
-            glyph(f"fish_{category}_{background_name}", img, chr(code))
-            code += 1
+        providers.append({"type": "bitmap", "file": k(f"font/{name}.png"), "ascent": 8, "height": 9, "chars": [chr(code)]})
     write_json(OUT / "font" / "minigame.json", {"providers": providers})
+    # preview of a whole gauge for checking the look
+    rows = [(0xE030, 0xE032)] + [(0xE000, 0xE020)] * 3 + [(0xE012, 0xE020), (0xE003, 0xE022), (0xE001, 0xE022), (0xE011, 0xE022),
+                                                          (0xE005, 0xE022)] + [(0xE000, 0xE022)] * 3 + [(0xE031, 0xE033)]
+    glyphs = minigame_glyphs()
+    sheet = Image.new("RGBA", (TUBE_W + 2 + PIPE_W, CELL_H * len(rows)), (60, 90, 110, 255))
+    for i, (a, b) in enumerate(rows):
+        sheet.alpha_composite(glyphs[a][1], (0, i * CELL_H))
+        sheet.alpha_composite(glyphs[b][1], (TUBE_W + 2, i * CELL_H))
+    sheet.resize((sheet.width * 8, sheet.height * 8), Image.NEAREST).save(FISHING / "target" / "minigame_preview.png") \
+        if (FISHING / "target").is_dir() else None
 
 
 # ---- data ----
