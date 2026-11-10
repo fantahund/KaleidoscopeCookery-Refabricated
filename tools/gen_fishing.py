@@ -295,7 +295,7 @@ FILLS = {"red": [(110, 24, 18), (196, 58, 40), (240, 110, 80)], "amber": [(130, 
          "green": [(30, 90, 40), (80, 186, 90), (160, 240, 150)]}
 FISH_COLOURS = {"fish": [(26, 70, 96), (64, 150, 190), (150, 220, 240)], "treasure": [(110, 70, 10), (220, 170, 40), (255, 234, 140)],
                 "junk": [(60, 60, 60), (130, 130, 128), (196, 196, 190)]}
-TUBE_W, PIPE_W, CELL_H = 20, 12, 18
+TUBE_W, PIPE_W, CELL_H = 20, 12, 20
 
 
 def canvas(w, h=CELL_H):
@@ -336,29 +336,28 @@ def tube_cell(colour, edge=None):
     return img
 
 
-FISH_SHAPE = [  # 16 x 12: o outline, # body, e eye
-    "................",
-    "....oooo........",
-    "..oo####oo...oo.",
-    ".o########o.o##o",
-    "o#e#########o##o",
-    "o############o#o",
-    "o############o#o",
-    "o###########o##o",
-    ".o########o.o##o",
-    "..oo####oo...oo.",
-    "....oooo........",
-    "................",
-]
+def fish_mask() -> dict:
+    """Round fish 16 x 15 with a forked tail: body ellipse, tail triangle, dark outline and eye"""
+    body = set()
+    for y in range(15):
+        for x in range(16):
+            if ((x - 6.0) / 6.2) ** 2 + ((y - 7.0) / 6.4) ** 2 <= 1.0:
+                body.add((x, y))
+            if 11 <= x <= 15 and abs(y - 7.0) <= (x - 10) * 1.1 and not (x >= 14 and abs(y - 7.0) < 1.5):
+                body.add((x, y))
+    cells = {}
+    for (x, y) in body:
+        edge = any((x + dx, y + dy) not in body for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+        cells[(x, y)] = "o" if edge else "#"
+    cells[(3, 5)] = "e"
+    cells[(3, 6)] = "e"
+    return cells
 
 
 def fish_cell(category, background):
     img = tube_cell(background)
-    for y, row in enumerate(FISH_SHAPE):
-        for x, c in enumerate(row):
-            colour = {"o": OUTLINE, "#": FISH_FLAT[category], "e": OUTLINE}.get(c)
-            if colour:
-                px(img, 2 + x, 3 + y, colour)
+    for (x, y), c in fish_mask().items():
+        px(img, 2 + x, 2 + y, {"o": OUTLINE, "#": FISH_FLAT[category], "e": OUTLINE}[c])
     return img
 
 
@@ -487,7 +486,8 @@ def minigame_font():
     providers = [{"type": "space", "advances": {" ": 1}}]
     for code, (name, img) in sorted(minigame_glyphs().items()):
         img.save(folder / f"{name}.png")
-        providers.append({"type": "bitmap", "file": k(f"font/{name}.png"), "ascent": 8, "height": 9, "chars": [chr(code)]})
+        # 10 pixels tall: one more than the font's line, so the rows join without a gap
+        providers.append({"type": "bitmap", "file": k(f"font/{name}.png"), "ascent": 8, "height": 10, "chars": [chr(code)]})
     write_json(OUT / "font" / "minigame.json", {"providers": providers})
     # preview of a whole gauge for checking the look
     rows = [(0xE030, 0xE032)] + [(0xE000, 0xE020)] * 3 + [(0xE012, 0xE020), (0xE003, 0xE022), (0xE001, 0xE022), (0xE011, 0xE022),
