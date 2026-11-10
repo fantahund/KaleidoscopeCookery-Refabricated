@@ -460,6 +460,22 @@ def pipe_bottom():
     return img
 
 
+def bite_mark():
+    """Exclamation mark over the bobber when a fish bites: red enamel in a brass frame"""
+    img = canvas(10)
+    shape = ["..bbbbbb..", ".bRRRRRRb.", ".bRrrrrRb.", ".bRrrrrRb.", ".bRrrrrRb.", "..bRrrRb..", "..bRrrRb..", "..bRrrRb..",
+             "...bRRb...", "...bbbb...", "..........", "...bbbb...", "..bRrrRb..", "..bRrrRb..", "..bRRRRb..", "...bbbb...",
+             "..........", ".........."]
+    for y, row in enumerate(shape):
+        for x, c in enumerate(row):
+            colour = {"b": BRASS[1], "R": (150, 26, 20), "r": (232, 64, 44)}.get(c)
+            if colour:
+                px(img, x, y, colour)
+    for x, y in ((3, 2), (3, 3), (4, 12)):
+        px(img, x, y, (255, 150, 120))
+    return img
+
+
 # glyph char -> (file name, image); the plugin uses the same code points (Minigame.java)
 def minigame_glyphs():
     glyphs = {
@@ -471,6 +487,7 @@ def minigame_glyphs():
         0xE022: ("pipe_amber", pipe_cell("amber")), 0xE023: ("pipe_green", pipe_cell("green")),
         0xE030: ("tube_top", tube_top()), 0xE031: ("tube_bottom", tube_bottom()),
         0xE032: ("pipe_top", pipe_top()), 0xE033: ("pipe_bottom", pipe_bottom()),
+        0xE040: ("bite", bite_mark()),
     }
     code = 0xE010
     for category in ("fish", "treasure", "junk"):
