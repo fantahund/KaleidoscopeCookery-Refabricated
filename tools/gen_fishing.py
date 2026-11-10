@@ -307,37 +307,45 @@ def px(img, x, y, c):
         img.putpixel((x, y), tuple(c) + (255,))
 
 
-# clean look: flat areas, a thin brass frame, strong contrast between water, chamber and fish
-WATER_FLAT = (16, 26, 36)
-CHAMBER_IN = (255, 196, 70)
-CHAMBER_OUT = (150, 96, 40)
-FISH_FLAT = {"fish": (110, 225, 255), "treasure": (255, 236, 80), "junk": (215, 215, 215)}
+# clean look with depth: shading only across (x), never down a row, so the rows join into one tube
+WATER = [(8, 16, 24), (14, 28, 40), (20, 40, 56), (40, 72, 92)]          # edge, shade, base, glass reflex
+CHAMBER_IN = [(196, 120, 22), (236, 160, 44), (255, 196, 70), (255, 238, 160)]
+CHAMBER_OUT = [(96, 56, 20), (128, 80, 32), (156, 102, 44), (196, 146, 82)]
+FISH_FLAT = {"fish": [(40, 120, 170), (100, 205, 245), (180, 240, 255)], "treasure": [(190, 130, 10), (255, 218, 60), (255, 246, 170)],
+             "junk": [(120, 120, 116), (196, 196, 190), (240, 240, 236)]}
 OUTLINE = (8, 8, 10)
+# interior x 2..17 -> shade index: dark edges, a reflex stripe on the left, a soft shade on the right
+SHADE = {2: 0, 3: 1, 4: 2, 5: 3, 6: 3, 7: 2, 8: 2, 9: 2, 10: 2, 11: 2, 12: 2, 13: 2, 14: 2, 15: 1, 16: 1, 17: 0}
 
 
 def tube_frame(img):
     for y in range(img.height):
-        for x, c in ((0, BRASS[0]), (1, BRASS[2]), (18, BRASS[2]), (19, BRASS[0])):
+        for x, c in ((0, BRASS[0]), (1, BRASS[3]), (18, BRASS[1]), (19, BRASS[0])):
             px(img, x, y, c)
 
 
-def tube_cell(colour, edge=None):
+def tube_cell(pal, edge=None):
     img = canvas(TUBE_W)
     tube_frame(img)
     for y in range(CELL_H):
         for x in range(2, 18):
-            px(img, x, y, colour)
+            px(img, x, y, pal[SHADE[x]])
+    rim = [BRASS[4], BRASS[2], BRASS[0]]
     if edge == "top":
-        for x in range(2, 18):
-            px(img, x, 0, BRASS[4]); px(img, x, 1, BRASS[4])
+        for i, c in enumerate(rim):
+            for x in range(2, 18):
+                px(img, x, i, c)
     elif edge == "bottom":
+        for i, c in enumerate(reversed(rim)):
+            for x in range(2, 18):
+                px(img, x, CELL_H - 3 + i, c if i else BRASS[0])
         for x in range(2, 18):
-            px(img, x, CELL_H - 1, BRASS[4]); px(img, x, CELL_H - 2, BRASS[4])
+            px(img, x, CELL_H - 2, BRASS[2]); px(img, x, CELL_H - 1, BRASS[4])
     return img
 
 
 def fish_mask() -> dict:
-    """Round fish 16 x 15 with a forked tail: body ellipse, tail triangle, dark outline and eye"""
+    """Round fish 16 x 15 with a forked tail: dark outline, light back, dark belly, a fin and a shiny eye"""
     body = set()
     for y in range(15):
         for x in range(16):
@@ -348,26 +356,33 @@ def fish_mask() -> dict:
     cells = {}
     for (x, y) in body:
         edge = any((x + dx, y + dy) not in body for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))
-        cells[(x, y)] = "o" if edge else "#"
+        cells[(x, y)] = "o" if edge else ("l" if y <= 4 else ("d" if y >= 10 else "#"))
+    for x, y in ((7, 6), (7, 7), (8, 7), (7, 8), (8, 8), (9, 8)):  # side fin
+        cells[(x, y)] = "d"
     cells[(3, 5)] = "e"
     cells[(3, 6)] = "e"
+    cells[(4, 5)] = "w"
     return cells
 
 
 def fish_cell(category, background):
     img = tube_cell(background)
+    shades = FISH_FLAT[category]
     for (x, y), c in fish_mask().items():
-        px(img, 2 + x, 2 + y, {"o": OUTLINE, "#": FISH_FLAT[category], "e": OUTLINE}[c])
+        px(img, 2 + x, 2 + y, {"o": OUTLINE, "e": OUTLINE, "w": (255, 255, 255), "l": shades[2], "#": shades[1], "d": shades[0]}[c])
     return img
 
 
 def pipe_cell(fill):
     img = canvas(PIPE_W)
+    empty = [(12, 10, 10), (22, 18, 18), (30, 24, 22), (48, 40, 36)]
+    pal = empty if fill is None else [FILLS[fill][0], FILLS[fill][1], FILLS[fill][1], FILLS[fill][2]]
+    shade = {2: 0, 3: 3, 4: 2, 5: 2, 6: 2, 7: 2, 8: 1, 9: 0}
     for y in range(CELL_H):
-        for x, c in ((0, COPPER[0]), (1, COPPER[2]), (10, COPPER[2]), (11, COPPER[0])):
+        for x, c in ((0, COPPER[0]), (1, COPPER[3]), (10, COPPER[1]), (11, COPPER[0])):
             px(img, x, y, c)
         for x in range(2, 10):
-            px(img, x, y, (22, 18, 18) if fill is None else FILLS[fill][1])
+            px(img, x, y, pal[shade[x]])
     return img
 
 
@@ -460,7 +475,7 @@ def bite_mark():
 # glyph char -> (file name, image); the plugin uses the same code points (Minigame.java)
 def minigame_glyphs():
     glyphs = {
-        0xE000: ("tube_water", tube_cell(WATER_FLAT)),
+        0xE000: ("tube_water", tube_cell(WATER)),
         0xE001: ("tube_zone_in", tube_cell(CHAMBER_IN)), 0xE002: ("tube_zone_out", tube_cell(CHAMBER_OUT)),
         0xE003: ("tube_zone_in_top", tube_cell(CHAMBER_IN, "top")), 0xE004: ("tube_zone_out_top", tube_cell(CHAMBER_OUT, "top")),
         0xE005: ("tube_zone_in_bottom", tube_cell(CHAMBER_IN, "bottom")), 0xE006: ("tube_zone_out_bottom", tube_cell(CHAMBER_OUT, "bottom")),
@@ -472,7 +487,7 @@ def minigame_glyphs():
     }
     code = 0xE010
     for category in ("fish", "treasure", "junk"):
-        glyphs[code] = (f"fish_{category}_water", fish_cell(category, WATER_FLAT))
+        glyphs[code] = (f"fish_{category}_water", fish_cell(category, WATER))
         glyphs[code + 1] = (f"fish_{category}_zone", fish_cell(category, CHAMBER_IN))
         code += 2
     return glyphs
