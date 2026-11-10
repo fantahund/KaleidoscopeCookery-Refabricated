@@ -307,86 +307,68 @@ def px(img, x, y, c):
         img.putpixel((x, y), tuple(c) + (255,))
 
 
+# clean look: flat areas, a thin brass frame, strong contrast between water, chamber and fish
+WATER_FLAT = (16, 26, 36)
+CHAMBER_IN = (255, 196, 70)
+CHAMBER_OUT = (150, 96, 40)
+FISH_FLAT = {"fish": (110, 225, 255), "treasure": (255, 236, 80), "junk": (215, 215, 215)}
+OUTLINE = (8, 8, 10)
+
+
 def tube_frame(img):
-    """Brass walls left and right with a rivet in every cell"""
     for y in range(img.height):
-        for x, c in ((0, BRASS[0]), (1, BRASS[3]), (2, BRASS[1]), (17, BRASS[1]), (18, BRASS[2]), (19, BRASS[0])):
-            px(img, x, y, c)
-    for x in (1, 18):
-        px(img, x, 8, BRASS[4]); px(img, x, 9, BRASS[2]); px(img, x + (1 if x == 1 else -1), 9, BRASS[0])
-
-
-def tube_inside(img, pal, y0=0, y1=CELL_H):
-    """Glass or glowing chamber: shaded walls, a highlight stripe"""
-    for y in range(y0, y1):
-        for x in range(3, 17):
-            c = pal[1]
-            if x in (3, 16):
-                c = pal[0]
-            elif x == 4 or x == 15:
-                c = pal[1]
-            elif x in (5, 6):
-                c = pal[3] if x == 5 else pal[2]
-            elif x in (12, 13):
-                c = pal[2] if (y // 2) % 3 == 0 else pal[1]
+        for x, c in ((0, BRASS[0]), (1, BRASS[2]), (18, BRASS[2]), (19, BRASS[0])):
             px(img, x, y, c)
 
 
-def rim(img, y):
-    for x in range(3, 17):
-        px(img, x, y, BRASS[3]); px(img, x, y + 1, BRASS[1])
-
-
-def tube_cell(pal, edge=None):
+def tube_cell(colour, edge=None):
     img = canvas(TUBE_W)
     tube_frame(img)
-    tube_inside(img, pal)
+    for y in range(CELL_H):
+        for x in range(2, 18):
+            px(img, x, y, colour)
     if edge == "top":
-        rim(img, 0)
+        for x in range(2, 18):
+            px(img, x, 0, BRASS[4]); px(img, x, 1, BRASS[4])
     elif edge == "bottom":
-        rim(img, CELL_H - 2)
+        for x in range(2, 18):
+            px(img, x, CELL_H - 1, BRASS[4]); px(img, x, CELL_H - 2, BRASS[4])
     return img
 
 
-FISH_SHAPE = [  # 14 x 10, 1 dark, 2 body, 3 light, b brass fin, e eye
-    "....bb........",
-    "...b222b.....b",
-    "..2233322...bb",
-    ".2e33333222bb.",
-    "222333332222b.",
-    "22222222222bb.",
-    ".22222222221bb",
-    "..1222221....b",
-    "....b11.......",
-    "..............",
+FISH_SHAPE = [  # 16 x 12: o outline, # body, e eye
+    "................",
+    "....oooo........",
+    "..oo####oo...oo.",
+    ".o########o.o##o",
+    "o#e#########o##o",
+    "o############o#o",
+    "o############o#o",
+    "o###########o##o",
+    ".o########o.o##o",
+    "..oo####oo...oo.",
+    "....oooo........",
+    "................",
 ]
 
 
-def fish_cell(category, pal):
-    img = tube_cell(pal)
-    cols = FISH_COLOURS[category]
+def fish_cell(category, background):
+    img = tube_cell(background)
     for y, row in enumerate(FISH_SHAPE):
         for x, c in enumerate(row):
-            colour = {"1": cols[0], "2": cols[1], "3": cols[2], "b": BRASS[3], "e": (20, 20, 20)}.get(c)
+            colour = {"o": OUTLINE, "#": FISH_FLAT[category], "e": OUTLINE}.get(c)
             if colour:
-                px(img, 3 + x, 4 + y, colour)
+                px(img, 2 + x, 3 + y, colour)
     return img
 
 
 def pipe_cell(fill):
     img = canvas(PIPE_W)
     for y in range(CELL_H):
-        for x, c in ((0, COPPER[0]), (1, COPPER[2]), (2, COPPER[1]), (9, COPPER[1]), (10, COPPER[2]), (11, COPPER[0])):
+        for x, c in ((0, COPPER[0]), (1, COPPER[2]), (10, COPPER[2]), (11, COPPER[0])):
             px(img, x, y, c)
-        for x in range(3, 9):
-            if fill is None:
-                c = (34, 26, 24) if x != 4 else (58, 46, 40)
-            else:
-                f = FILLS[fill]
-                c = f[0] if x in (3, 8) else (f[2] if x == 4 else f[1])
-            px(img, x, y, c)
-    for x in range(PIPE_W):  # pipe joint band
-        px(img, x, 0, COPPER[3]); px(img, x, 1, COPPER[1])
+        for x in range(2, 10):
+            px(img, x, y, (22, 18, 18) if fill is None else FILLS[fill][1])
     return img
 
 
@@ -479,10 +461,10 @@ def bite_mark():
 # glyph char -> (file name, image); the plugin uses the same code points (Minigame.java)
 def minigame_glyphs():
     glyphs = {
-        0xE000: ("tube_water", tube_cell(GLASS)),
-        0xE001: ("tube_zone_in", tube_cell(GLOW)), 0xE002: ("tube_zone_out", tube_cell(DIM)),
-        0xE003: ("tube_zone_in_top", tube_cell(GLOW, "top")), 0xE004: ("tube_zone_out_top", tube_cell(DIM, "top")),
-        0xE005: ("tube_zone_in_bottom", tube_cell(GLOW, "bottom")), 0xE006: ("tube_zone_out_bottom", tube_cell(DIM, "bottom")),
+        0xE000: ("tube_water", tube_cell(WATER_FLAT)),
+        0xE001: ("tube_zone_in", tube_cell(CHAMBER_IN)), 0xE002: ("tube_zone_out", tube_cell(CHAMBER_OUT)),
+        0xE003: ("tube_zone_in_top", tube_cell(CHAMBER_IN, "top")), 0xE004: ("tube_zone_out_top", tube_cell(CHAMBER_OUT, "top")),
+        0xE005: ("tube_zone_in_bottom", tube_cell(CHAMBER_IN, "bottom")), 0xE006: ("tube_zone_out_bottom", tube_cell(CHAMBER_OUT, "bottom")),
         0xE020: ("pipe_empty", pipe_cell(None)), 0xE021: ("pipe_red", pipe_cell("red")),
         0xE022: ("pipe_amber", pipe_cell("amber")), 0xE023: ("pipe_green", pipe_cell("green")),
         0xE030: ("tube_top", tube_top()), 0xE031: ("tube_bottom", tube_bottom()),
@@ -491,8 +473,8 @@ def minigame_glyphs():
     }
     code = 0xE010
     for category in ("fish", "treasure", "junk"):
-        glyphs[code] = (f"fish_{category}_water", fish_cell(category, GLASS))
-        glyphs[code + 1] = (f"fish_{category}_zone", fish_cell(category, GLOW))
+        glyphs[code] = (f"fish_{category}_water", fish_cell(category, WATER_FLAT))
+        glyphs[code + 1] = (f"fish_{category}_zone", fish_cell(category, CHAMBER_IN))
         code += 2
     return glyphs
 
