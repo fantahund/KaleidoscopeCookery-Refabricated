@@ -365,8 +365,10 @@ def fish_mask() -> dict:
     return cells
 
 
-def fish_cell(category, background):
-    img = tube_cell(background)
+def fish_cell(category):
+    """Only the fish (own text display over the tube, moved smoothly by the plugin)"""
+    img = canvas(TUBE_W)
+    img.putpixel((TUBE_W - 1, 0), (0, 0, 0, 1))  # invisible, keeps the glyph as wide as the tube (bitmap glyphs are trimmed)
     shades = FISH_FLAT[category]
     for (x, y), c in fish_mask().items():
         px(img, 2 + x, 2 + y, {"o": OUTLINE, "e": OUTLINE, "w": (255, 255, 255), "l": shades[2], "#": shades[1], "d": shades[0]}[c])
@@ -485,11 +487,8 @@ def minigame_glyphs():
         0xE032: ("pipe_top", pipe_top()), 0xE033: ("pipe_bottom", pipe_bottom()),
         0xE040: ("bite", bite_mark()),
     }
-    code = 0xE010
-    for category in ("fish", "treasure", "junk"):
-        glyphs[code] = (f"fish_{category}_water", fish_cell(category, WATER))
-        glyphs[code + 1] = (f"fish_{category}_zone", fish_cell(category, CHAMBER_IN))
-        code += 2
+    for code, category in enumerate(("fish", "treasure", "junk"), 0xE010):
+        glyphs[code] = (f"fish_{category}", fish_cell(category))
     return glyphs
 
 
@@ -505,13 +504,14 @@ def minigame_font():
         providers.append({"type": "bitmap", "file": k(f"font/{name}.png"), "ascent": 8, "height": 10, "chars": [chr(code)]})
     write_json(OUT / "font" / "minigame.json", {"providers": providers})
     # preview of a whole gauge for checking the look
-    rows = [(0xE030, 0xE032)] + [(0xE000, 0xE020)] * 3 + [(0xE012, 0xE020), (0xE003, 0xE022), (0xE001, 0xE022), (0xE011, 0xE022),
+    rows = [(0xE030, 0xE032)] + [(0xE000, 0xE020)] * 3 + [(0xE000, 0xE020), (0xE003, 0xE022), (0xE001, 0xE022), (0xE001, 0xE022),
                                                           (0xE005, 0xE022)] + [(0xE000, 0xE022)] * 3 + [(0xE031, 0xE033)]
     glyphs = minigame_glyphs()
     sheet = Image.new("RGBA", (TUBE_W + 2 + PIPE_W, CELL_H * len(rows)), (60, 90, 110, 255))
     for i, (a, b) in enumerate(rows):
         sheet.alpha_composite(glyphs[a][1], (0, i * CELL_H))
         sheet.alpha_composite(glyphs[b][1], (TUBE_W + 2, i * CELL_H))
+    sheet.alpha_composite(glyphs[0xE010][1], (0, 7 * CELL_H - CELL_H // 3))
     sheet.resize((sheet.width * 8, sheet.height * 8), Image.NEAREST).save(FISHING / "target" / "minigame_preview.png") \
         if (FISHING / "target").is_dir() else None
 
