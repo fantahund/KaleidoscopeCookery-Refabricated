@@ -302,7 +302,7 @@ public class CookeryItems {
             stack.setData(DataComponentTypes.CONSUMABLE, io.papermc.paper.datacomponent.item.Consumable.consumable()
                     .consumeSeconds(3600)
                     .animation(io.papermc.paper.datacomponent.item.consumable.ItemUseAnimation.valueOf(item.useAnimation().toUpperCase(java.util.Locale.ROOT)))
-                    .sound(Key.key("minecraft", "intentionally_empty"))
+                    .sound(org.bukkit.Registry.SOUND_EVENT.get(Key.key("minecraft", "intentionally_empty")))
                     .hasConsumeParticles(false)
                     .build());
         }
@@ -357,7 +357,7 @@ public class CookeryItems {
         Consumable.Builder consumable = Consumable.consumable()
                 .consumeSeconds(food.eatSeconds())
                 .animation(food.drink() ? ItemUseAnimation.DRINK : ItemUseAnimation.EAT)
-                .sound(food.sound() != null ? food.sound() : food.drink() ? org.bukkit.Sound.ENTITY_GENERIC_DRINK.key() : org.bukkit.Sound.ENTITY_GENERIC_EAT.key())
+                .sound(food.sound() != null ? org.bukkit.Registry.SOUND_EVENT.get(food.sound()) : food.drink() ? org.bukkit.Sound.ENTITY_GENERIC_DRINK : org.bukkit.Sound.ENTITY_GENERIC_EAT)
                 .hasConsumeParticles(!food.drink());
         for (CookeryItem.FoodEffect effect : food.effects()) {
             PotionEffectType type = vanillaEffect(effect.effect());
@@ -377,7 +377,7 @@ public class CookeryItems {
 
     @SuppressWarnings("UnstableApiUsage")
     private static void applyWearable(ItemStack stack, CookeryItem.Wearable wearable) {
-        Equippable.Builder equippable = Equippable.equippable(wearable.slot()).equipSound(org.bukkit.Sound.ITEM_ARMOR_EQUIP_LEATHER.key());
+        Equippable.Builder equippable = Equippable.equippable(wearable.slot()).equipSound(org.bukkit.Sound.ITEM_ARMOR_EQUIP_LEATHER);
         if (wearable.asset() != null) {
             equippable.assetId(wearable.asset());
         }

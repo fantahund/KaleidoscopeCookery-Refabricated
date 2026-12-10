@@ -126,7 +126,7 @@ public class LunchBag implements Listener {
             bag.unsetData(DataComponentTypes.CONSUMABLE);
         } else {
             bag.setData(DataComponentTypes.CONSUMABLE, Consumable.consumable().consumeSeconds(1.6f).animation(animation)
-                    .sound(Key.key("minecraft", animation == ItemUseAnimation.DRINK ? "entity.generic.drink" : "entity.generic.eat"))
+                    .sound(animation == ItemUseAnimation.DRINK ? org.bukkit.Sound.ENTITY_GENERIC_DRINK : org.bukkit.Sound.ENTITY_GENERIC_EAT)
                     .hasConsumeParticles(true).build());
         }
     }
