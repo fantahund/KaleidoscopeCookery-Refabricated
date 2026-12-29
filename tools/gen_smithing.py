@@ -13,6 +13,7 @@ Usage: python3 -I tools/gen_smithing.py
 """
 import json
 import math
+import subprocess
 import sys
 from pathlib import Path
 from PIL import Image
@@ -2085,6 +2086,27 @@ def main():
     en_lang[f"item.{NS}.ring_core"] = "Ring Core"
     en_lang[f"tooltip.{NS}.ring_core"] = "Lay it into the ring mold on the casting table, then cast diamond or netherite around it."
 
+    # Wing core: forges an elytra into the netherite chestplate; its look comes from gen_imperial_parts.py
+    write_json(ASSETS / "items" / "wing_core.json", {"model": {"type": "minecraft:model", "model": f"{NS}:item/imperial_wing_core"}})
+    items_yml[f"{NS}:wing_core"] = {"model": f"{NS}:wing_core", "name": f"item.{NS}.wing_core", "tooltip": f"tooltip.{NS}.wing_core",
+                                    "max-stack": 16}
+    de_lang[f"item.{NS}.wing_core"] = "Flügelkern"
+    en_lang[f"item.{NS}.wing_core"] = "Wing Core"
+    de_lang[f"tooltip.{NS}.wing_core"] = "Am Montagetisch mit einer Elytra auf eine geschmiedete Netherit-Brustplatte legen und festhämmern: Damit kann sie fliegen."
+    en_lang[f"tooltip.{NS}.wing_core"] = "Lay it with an elytra onto a forged netherite chestplate on the assembly table and hammer: the chestplate can fly."
+    de_lang[f"tooltip.{NS}.winged"] = "Elytra eingeschmiedet"
+    en_lang[f"tooltip.{NS}.winged"] = "Elytra forged in"
+    de_lang[f"{NS}.table.put_design_or_wings"] = "Design oder Flügelkern + Elytra auflegen"
+    en_lang[f"{NS}.table.put_design_or_wings"] = "Add a design or wing core + elytra"
+    de_lang[f"{NS}.table.put_wings"] = "Flügelkern und Elytra auflegen"
+    en_lang[f"{NS}.table.put_wings"] = "Add a wing core and an elytra"
+    de_lang[f"{NS}.table.put_wing_core"] = "Jetzt noch einen Flügelkern auflegen"
+    en_lang[f"{NS}.table.put_wing_core"] = "Now add a wing core"
+    de_lang[f"{NS}.table.put_elytra"] = "Jetzt noch eine Elytra auflegen"
+    en_lang[f"{NS}.table.put_elytra"] = "Now add an elytra"
+    de_lang[f"{NS}.table.wings_done"] = "Elytra eingeschmiedet!"
+    en_lang[f"{NS}.table.wings_done"] = "Elytra forged in!"
+
     # Molds (Clay & Fired) for each tool kind
     for kind, de_part, en_part in [(k, dp, ep) for k, _, _, dp, ep, _ in TOOL_KINDS] + PART_KINDS + [(k, dp, ep) for k, dp, ep, _ in COOKWARE_KINDS]:
         clay_id = f"clay_{kind}_mold"
@@ -2476,6 +2498,18 @@ vanilla:
       N: "minecraft:netherite_ingot"
       K: "kaleidoscope_smithing:nether_star_core"
     result: "kaleidoscope_smithing:ring_core"
+  # Wing core: forges an elytra into the netherite chestplate (assembly table)
+  "kaleidoscope_smithing:wing_core":
+    type: crafting_shaped
+    pattern:
+      - "PDP"
+      - "DKD"
+      - "PDP"
+    key:
+      P: "minecraft:phantom_membrane"
+      D: "minecraft:dragon_breath"
+      K: "kaleidoscope_smithing:nether_star_core"
+    result: "kaleidoscope_smithing:wing_core"
   "kaleidoscope_smithing:clay_ring_mold":
     type: crafting_shaped
     pattern:
@@ -2614,7 +2648,7 @@ vanilla:
     experience: 0.35
     result: "kaleidoscope_smithing:{kind}_mold"
 """
-    recipes_yml += "data-version: 8\n"
+    recipes_yml += "data-version: 9\n"
     (RESOURCES / "recipes.yml").write_text(recipes_yml, encoding="utf-8")
 
     # Write generated/creative_tabs.yml
@@ -2631,6 +2665,7 @@ vanilla:
         f"{NS}:armor_padding",
         f"{NS}:nether_star_core",
         f"{NS}:ring_core",
+        f"{NS}:wing_core",
     ] + [f"{NS}:{tier}_binding_ring" for tier in HEAVY_TIERS]
     for kind in [k for k, *_ in TOOL_KINDS] + [k for k, *_ in PART_KINDS]:
         tab_items.append(f"{NS}:{kind}_mold")
@@ -2661,6 +2696,8 @@ vanilla:
     (RESOURCES / "generated").mkdir(parents=True, exist_ok=True)
     (RESOURCES / "generated" / "creative_tabs.yml").write_text("\n".join(tabs_lines) + "\n", encoding="utf-8")
     print(f"KaleidoscopeSmithing generiert: {len(items_yml)} Items nach {SMITHING_ROOT}")
+    # the generated definitions get the Imperial look
+    subprocess.run([sys.executable, "-I", str(Path(__file__).with_name("apply_imperial.py"))], check=True)
 
 
 if __name__ == "__main__":

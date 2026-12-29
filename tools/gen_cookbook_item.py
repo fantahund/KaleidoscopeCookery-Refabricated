@@ -5,6 +5,8 @@ steaming bowl on the cover.
 Output: resourcepack/custom/assets/kaleidoscope/{textures/item,models/item,items}/cookbook.*
 """
 import json
+import subprocess
+import sys
 from pathlib import Path
 
 from PIL import Image
@@ -59,6 +61,8 @@ def main():
     (OUT / "items").mkdir(parents=True, exist_ok=True)
     (OUT / "items" / "cookbook.json").write_text(json.dumps(
         {"model": {"type": "minecraft:model", "model": "kaleidoscope:item/cookbook"}}, indent=2) + "\n", encoding="utf-8")
+    # the generated definitions get the Imperial look
+    subprocess.run([sys.executable, "-I", str(Path(__file__).with_name("apply_imperial.py"))], check=True)
 
 
 if __name__ == "__main__":

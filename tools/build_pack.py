@@ -48,6 +48,14 @@ DIAGRAM_ITEMS = {"minecraft:crafting_table", "minecraft:furnace", "kaleidoscope_
 # Items whose block consists of several models stacked on top of each other: (model, y offset in model pixels)
 MULTIBLOCK_MODELS = {"kaleidoscope_cookery:shawarma_spit": [("kaleidoscope_cookery:block/shawarma_spit_lower", 0),
                                                             ("kaleidoscope_cookery:block/shawarma_spit_upper", 16)]}
+# 3D models that were flat pictures once: they keep a single font character and the flat picture at text height. A second one would shift the characters of all later items, and
+# packs and plugins on the servers would no longer fit together
+SINGLE_GLYPH = {"kaleidoscope:cookbook", "kaleidoscope_smithing:smithing_book",
+                *(f"kaleidoscope_cookery:{tier}_kitchen_knife" for tier in ("stone", "copper", "iron", "gold", "diamond", "netherite")),
+                *(f"kaleidoscope_tanning:{item}" for item in ("bark", "crude_leather", "fine_leather", "leather_grip", "oak_bark", "raw_hide",
+                                                               "scraped_hide", "soap", "tallow"))}
+# Items added after the packs went live: their characters come last, for the same reason
+LATE_ITEMS = ["kaleidoscope_smithing:wing_core"]
 ZIP_TIME = (2026, 1, 1, 0, 0, 0)
 MERGE_JSON = ("/lang/", "/sounds.json")
 # Item tooltips longer than this are wrapped into <key>.wrap1, .wrap2 ... (the original key stays for other uses); the
@@ -650,12 +658,15 @@ class PackBuilder:
         lines = []
         providers = []
         diagrams = []
-        for name in sorted(definitions):
+        late = {f"assets/{ns}/items/{item}.json": i for i, (ns, item) in enumerate((entry.split(":") for entry in LATE_ITEMS), 1)}
+        for name in sorted(definitions, key=lambda n: (late.get(n, 0), n)):
             ns = name.split("/")[1]
             item = name.split("/")[3][:-5]
             if ns not in ("minecraft", "kaleidoscope", "kaleidoscope_cookery", "kaleidoscope_grilling", "kaleidoscope_smithing", "kaleidoscope_tavern",
                           "kaleidoscope_tanning"):
                 continue
+            if item.startswith("imperial_"):
+                continue  # only the source of the look, the normal items show the same models (apply_imperial.py)
             definition = read(name)
             model = first_model(definition.get("model")) if definition else None
             if not model:
@@ -675,6 +686,9 @@ class PackBuilder:
                     # Slot image in 64 pixels (16 pixels in game, so 4x), station image in 128 pixels (32 in game)
                     file = save_icon(ns, item, image.resize((image.width // 2, image.height // 2), Image.BOX))
                     glyph = add_glyph(file, ICON_HEIGHT * image.height // image.width, ICON_ASCENT)
+                    if f"{ns}:{item}" in SINGLE_GLYPH:
+                        lines.append(f"{ns}:{item}=minecraft:items|{ns}:item/{item}|{glyph}")
+                        continue
                     # small 3D view at text height (buttons) instead of the flat particle texture
                     small = add_glyph(file, 8 * image.height // image.width, 7)
                     if f"{ns}:{item}" in DIAGRAM_ITEMS:

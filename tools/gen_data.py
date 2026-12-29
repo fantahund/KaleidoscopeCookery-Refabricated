@@ -13,6 +13,8 @@ Usage: python3 -I tools/gen_data.py   (run tools/import_assets.py first)
 """
 import json
 import re
+import subprocess
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -1149,6 +1151,8 @@ def main():
     print(f"Cookery: {len(core_items)} Items, Wok {len(recipes['pot'])}+{len(recipes['flex-pot'])}, Suppentopf {len(recipes['stockpot'])}+{len(recipes['flex-stockpot'])}, "
           f"Schneidebrett {len(recipes['chopping-board'])}, Vanilla {len(recipes['vanilla'])}, Tags {len(recipes['tags'])}")
     print(f"Grilling: {len(grilling_items)} Items, {skewers} Spieß-Rezepte, Rezepte: " + ", ".join(f"{k} {len(v)}" for k, v in grilling_recipes.items() if isinstance(v, dict)))
+    # the generated definitions get the Imperial look
+    subprocess.run([sys.executable, "-I", str(Path(__file__).with_name("apply_imperial.py"))], check=True)
 
 
 if __name__ == "__main__":

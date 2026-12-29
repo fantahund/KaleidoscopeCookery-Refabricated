@@ -8,6 +8,8 @@ Generates the data and assets of KaleidoscopeTanning (own module, no mod templat
 Run after changes: python3 tools/gen_tanning.py (from KaleidoscopeCookery), then build KaleidoscopeTanning.
 """
 import json
+import subprocess
+import sys
 import zipfile
 from functools import lru_cache
 from pathlib import Path
@@ -414,6 +416,8 @@ def main():
     board_models()
     write_texts()
     print(f"Tanning: {len(ITEMS)} Items, {len(TEXTS)} Texte")
+    # the generated definitions get the Imperial look
+    subprocess.run([sys.executable, "-I", str(Path(__file__).with_name("apply_imperial.py"))], check=True)
 
 
 if __name__ == "__main__":
