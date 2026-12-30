@@ -216,14 +216,14 @@ def hilt(m, tier, design, t):
 
 
 def display(t):
-    """Same hand poses as the old swords, icon centred and only partly scaled, so longer swords look longer"""
+    """The guard touches the hand, icon centred and only partly scaled, so longer swords look longer"""
     length = t["top"] - t["end"]
     s = round(.69 * (33.5 / length) ** .5, 3)
     away = -round(s * .68 * ((t["top"] + t["end"]) / 2 - 8), 2)
     hand = lambda r, move, size: {"rotation": r, "translation": move, "scale": [size] * 3}
     return {
         "gui": hand([18, -24, -45], [away, away, 0], s), "fixed": hand([0, 0, -45], [away, away, 0], s), "ground": hand([0, 0, -45], [0, 2.2, 0], .42),
-        "thirdperson_righthand": hand([0, -90, 20], [0, 2.6, .8], .58), "thirdperson_lefthand": hand([0, 90, -20], [0, 2.6, .8], .58),
+        "thirdperson_righthand": hand([0, -90, 20], [0, .4, .8], .58), "thirdperson_lefthand": hand([0, 90, -20], [0, .4, .8], .58),
         "firstperson_righthand": hand([0, -90, -20], [1.13, 2.2, 1.13], .46), "firstperson_lefthand": hand([0, 90, 20], [1.13, 2.2, 1.13], .46)}
 
 
